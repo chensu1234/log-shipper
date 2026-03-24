@@ -1,0 +1,33 @@
+{
+  "name": "log-shipper",
+  "version": "1.0.0",
+  "description": "Lightweight log collection and forwarding tool with structured parsing and multi-destination support",
+  "main": "src/index.js",
+  "bin": {
+    "log-shipper": "./bin/log-shipper.js"
+  },
+  "scripts": {
+    "start": "node bin/log-shipper.js",
+    "dev": "node --watch bin/log-shipper.js",
+    "test": "node --test test/*.test.js"
+  },
+  "keywords": [
+    "log",
+    "shipper",
+    "logger",
+    "logstash",
+    "elk",
+    "loki",
+    "tail",
+    "forwarder"
+  ],
+  "author": "Chen Su",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "chokidar": "^3.6.0",
+    "toml": "^3.0.0"
+  }
+}

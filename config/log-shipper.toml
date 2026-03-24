@@ -1,0 +1,84 @@
+# log-shipper 配置文件示例
+# 完整配置参考文档: https://github.com/chensu1234/log-shipper
+
+# ============ 全局设置 ============
+[global]
+verbose = false                    # 启用详细日志输出
+log_file = "./log/shipper.log"     # log-shipper 自身日志文件
+pid_file = "./log/shipper.pid"     # PID 文件
+batch_size = 100                  # 每个批次最大日志条数
+batch_timeout = 5000               # 批次超时(ms)，超时后立即发送
+
+# ============ 日志源 ============
+# 方式一：简写（纯文本格式，从头监听）
+sources = [
+  "/var/log/syslog",
+  "/tmp/demo.log",
+]
+
+# 方式二：详细配置
+[[sources]]
+path = "/var/log/nginx/access.log"
+format = "plain"                  # 日志格式：plain | json | syslog | nginx | apache | iso
+from_beginning = false            # 是否从文件开头监听（默认从末尾）
+position_file = "./log/.nginx-access.pos"  # 进度记录文件（用于重启后继续）
+
+[[sources]]
+path = "/var/log/app/error.json"
+format = "json"
+filters = [
+  # 只保留 level == error 或 level == warn 的日志
+  "level == error",
+  "level == warn",
+]
+
+[[sources]]
+path = "/var/log/nginx/error.log"
+format = "nginx"
+filters = [
+  # nginx level: error | warn | crit | alert | emerg
+  "level == error",
+]
+
+[[sources]]
+path = "/var/log/syslog"
+format = "syslog"
+
+[[sources]]
+path = "/var/log/spring-boot/app.log"
+format = "iso"
+
+# ============ 转发目标 ============
+
+# 目标一：输出到 stdout（方便调试）
+[[destinations]]
+type = "stdout"
+
+# 目标二：保存为本地 JSONL 文件
+[[destinations]]
+type = "file"
+path = "./log/collected/all.jsonl"
+
+# 目标三：HTTP Webhook（通用）
+[[destinations]]
+type = "http"
+url = "https://your-webhook-endpoint.com/logs"
+method = "POST"
+headers = { Authorization = "Bearer YOUR_TOKEN" }
+batch = true
+
+# 目标四：Elasticsearch
+[[destinations]]
+type = "elasticsearch"
+url = "http://localhost:9200"
+index = "myapp-logs"
+auth = "elastic:changeme"
+batch = true
+
+# 目标五：Grafana Loki
+[[destinations]]
+type = "loki"
+url = "http://localhost:3100"
+tenant = null                      # Loki 多租户模式下的 tenant ID
+labels = { env = "prod", app = "log-shipper" }
+batch = true
