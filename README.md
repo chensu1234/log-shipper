@@ -1,23 +1,23 @@
-# log-shipper 🛟
+# log-shipper 🚢
 
-> 轻量级日志收集与转发工具 — 监听文件、解析格式、过滤内容、发送到任意目的地
+> 轻量级日志收集与转发工具
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://opensource.org/licenses/MIT)
-[![Node.js](https://img.shields.io/badge/Node.js-%3E%3D18-blue.svg)](https://nodejs.org/)
-[![Build](https://img.shields.io/badge/Build-passing-brightgreen.svg)]()
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![Shell](https://img.shields.io/badge/Shell-Bash-green.svg)](https://www.gnu.org/software/bash/)
+[![Version](https://img.shields.io/badge/Version-1.0.0-blue.svg)](https://github.com/chensu1234/log-shipper)
+
+一个简单实用的日志收集与转发工具，支持多文件监控、批量处理、多后端输出。
 
 ## ✨ 特性
 
-- 🪶 **轻量级**: 纯 Node.js，无外部依赖（仅 2 个运行时依赖）
-- 📁 **多格式解析**: 自动识别 JSON、Nginx、Syslog、Apache、ISO 时间戳日志
-- 🔍 **强大过滤**: DSL 表达式过滤，支持 JSON 路径、数值/字符串比较、正则匹配
-- 🚀 **多目的地**: stdout、文件、HTTP Webhook、Elasticsearch、Grafana Loki
-- 📦 **批处理**: 高效批量发送，降低目标端压力
-- 🔄 **日志轮转**: 自动检测文件轮转（truncate / rename），支持断点续传
-- ⚙️ **TOML 配置**: 简洁清晰的配置文件格式
-- 🛡️ **健壮**: 优雅停机、信号处理、错误隔离
-
----
+- 📂 **多文件监控** — 支持通配符，可同时监控多个日志文件
+- 🔄 **自动检测轮转** — 通过 MD5 检测日志文件轮转并自动重置
+- 📦 **批量处理** — 高效的缓冲区批处理机制，减少 I/O
+- 🚀 **多后端输出** — 支持 stdout、file、syslog、webhook
+- ⚡ **轻量高效** — 纯 Bash 实现，无额外依赖
+- 🛡️ **信号清理** — 优雅退出，自动刷新缓冲区
+- ⚙️ **配置灵活** — 支持配置文件和命令行参数
+- 📝 **详细日志** — 完整的运行日志记录
 
 ## 🏃 快速开始
 
@@ -28,209 +28,145 @@
 git clone https://github.com/chensu1234/log-shipper.git
 cd log-shipper
 
-# 安装依赖
-npm install
-
-# 添加全局命令（可选）
-npm link
+# 添加执行权限
+chmod +x bin/log-shipper.sh
 ```
 
-### 启动
+### 使用
 
 ```bash
-# 使用默认配置 (./config/log-shipper.toml)
-npm start
+# 监控单个日志文件 (输出到 stdout)
+./bin/log-shipper.sh -f /var/log/syslog
 
-# 指定配置文件
-./bin/log-shipper.js -c /etc/log-shipper.toml
+# 监控多个日志文件
+./bin/log-shipper.sh -f "/var/log/*.log"
 
-# 启用详细输出
-./bin/log-shipper.js -v
+# 初始追缴全部历史日志
+./bin/log-shipper.sh -f /var/log/syslog --tail
 
-# 使用环境变量指定配置
-LOG_SHIPPER_CONFIG=/path/to/config.toml ./bin/log-shipper.js
+# 输出到文件
+./bin/log-shipper.sh -f /var/log/app.log -b file -o /tmp/aggregated.log
+
+# 发送到 Webhook
+./bin/log-shipper.sh -f /var/log/app.log -b webhook -u "https://your-webhook.com/logs"
+
+# 使用配置文件
+./bin/log-shipper.sh -c config/config.conf
+
+# 后台运行
+./bin/log-shipper.sh -f /var/log/app.log -d
 ```
 
-### 测试
+## ⚙️ 配置
+
+编辑 `config/config.conf` 文件：
 
 ```bash
-npm test
+# 日志文件 (支持通配符, 逗号分隔)
+LOG_FILES=/var/log/syslog
+
+# 初始追缴模式 (1=全部历史, 0=仅新日志)
+TAIL_ALL=0
+
+# 轮询间隔(秒)
+CHECK_INTERVAL=1
+
+# 批处理缓冲区大小
+BUFFER_SIZE=100
+
+# 强制刷新间隔(秒)
+FLUSH_INTERVAL=5
+
+# 输出后端: stdout, file, syslog, webhook
+BACKEND_TYPE=stdout
+
+# file 后端输出路径
+OUTPUT_FILE=/var/log/log-shipper/aggregated.log
+
+# webhook URL
+WEBHOOK_URL=https://your-webhook-endpoint.com/logs
 ```
-
----
-
-## ⚙️ 配置说明
-
-编辑 `config/log-shipper.toml`:
-
-```toml
-# ============ 全局设置 ============
-[global]
-verbose = false
-batch_size = 100          # 每批最大日志条数
-batch_timeout = 5000      # 批次超时(ms)
-
-# ============ 日志源 ============
-# 简写方式（纯文本格式）
-sources = ["/var/log/syslog"]
-
-# 详细配置方式
-[[sources]]
-path = "/var/log/app/error.json"
-format = "json"            # plain | json | syslog | nginx | apache | iso
-from_beginning = false     # 是否从文件开头监听
-position_file = "./log/.app-error.pos"  # 断点续传记录
-
-# 过滤器（可多个，支持 && || !）
-filters = [
-  "level == error",
-  "level == warn",
-]
-
-# ============ 转发目标 ============
-# stdout（调试）
-[[destinations]]
-type = "stdout"
-
-# 本地文件（JSONL）
-[[destinations]]
-type = "file"
-path = "./log/collected/app.jsonl"
-
-# HTTP Webhook
-[[destinations]]
-type = "http"
-url = "https://your-webhook.com/logs"
-headers = { Authorization = "Bearer token" }
-batch = true
-
-# Elasticsearch
-[[destinations]]
-type = "elasticsearch"
-url = "http://localhost:9200"
-index = "myapp-logs"
-batch = true
-
-# Grafana Loki
-[[destinations]]
-type = "loki"
-url = "http://localhost:3100"
-labels = { env = "prod", app = "myapp" }
-batch = true
-```
-
-### 过滤器 DSL 语法
-
-| 运算符 | 含义 | 示例 |
-|--------|------|------|
-| `==` | 等于 | `level == error` |
-| `!=` | 不等于 | `level != info` |
-| `>` `<` `>=` `<=` | 数值比较 | `$.status >= 500` |
-| `=~ /regex/` | 正则匹配 | `message =~ /timeout/i` |
-| `!~` | 正则不匹配 | `message !~ /success/` |
-| `&&` | 逻辑与 | `level == error && $.code >= 500` |
-| `\|\|` | 逻辑或 | `level == error \|\| level == fatal` |
-| `!` | 逻辑非 | `!level == info` |
-| `$.path` | JSON 路径 | `$.user.id > 100` |
-
----
 
 ## 📋 命令行选项
 
 | 选项 | 说明 | 默认值 |
 |------|------|--------|
-| `-c, --config <path>` | 配置文件路径 | `./config/log-shipper.toml` |
-| `-v, --verbose` | 启用详细输出 | `false` |
-| `-h, --help` | 显示帮助 | - |
-| `--version` | 显示版本 | - |
+| -c, --config | 配置文件路径 | /etc/log-shipper/config.conf |
+| -f, --files | 日志文件列表 | - |
+| -t, --tail | 初始追缴全部历史日志 | 仅新日志 |
+| -i, --interval | 轮询间隔(秒) | 1 |
+| -b, --backend | 后端类型 | stdout |
+| -o, --output | 输出路径 (file后端) | - |
+| -u, --url | Webhook URL (webhook后端) | - |
+| -B, --buffer | 缓冲区大小 | 100 |
+| -p, --pidfile | PID文件路径 | /var/run/log-shipper.pid |
+| -d, --daemon | 后台运行模式 | - |
+| -v, --version | 显示版本信息 | - |
+| -h, --help | 显示帮助 | - |
 
-### 环境变量
+### 后端类型
 
-| 变量 | 说明 |
-|------|------|
-| `LOG_SHIPPER_CONFIG` | 配置文件路径（优先级高于 `-c`） |
-| `LOG_SHIPPER_LOG` | log-shipper 自身日志文件路径 |
-
----
+| 后端 | 说明 | 必需参数 |
+|------|------|----------|
+| stdout | 输出到标准输出 | - |
+| file | 保存到指定文件 | -o, --output |
+| syslog | 发送到系统日志 | - |
+| webhook | POST 到远程 API | -u, --url |
 
 ## 📁 项目结构
 
 ```
 log-shipper/
 ├── bin/
-│   └── log-shipper.js          # CLI 入口
+│   └── log-shipper.sh      # 主脚本
 ├── config/
-│   └── log-shipper.toml        # 配置文件示例
-├── src/
-│   ├── index.js                # 主程序（协调各模块）
-│   ├── lib/
-│   │   ├── config.js           # TOML 配置解析
-│   │   ├── tailer.js           # 文件监听 + 轮转检测
-│   │   ├── parser.js           # 多格式日志解析
-│   │   ├── filter.js          # DSL 过滤引擎
-│   │   └── shipper.js          # 多目标转发器
-│   └── utils/
-│       └── logger.js           # 内部日志工具
-├── test/
-│   └── log-shipper.test.js     # 单元测试
-├── log/                        # 日志目录（自动创建）
+│   └── config.conf         # 配置文件
+├── log/                     # 日志目录
 │   └── .gitkeep
+├── src/                     # 源代码目录 (预留)
 ├── README.md
 ├── LICENSE
-└── package.json
+└── CHANGELOG.md
 ```
 
----
+## 🛠️ 工作原理
 
-## 🏗️ 支持的日志格式
+1. **文件监控** — 定期轮询目标日志文件，检测新增内容
+2. **位移追踪** — 记录每个文件的读取位置，支持增量读取
+3. **轮转检测** — 通过 MD5 哈希检测日志文件是否被轮转
+4. **批量处理** — 将日志行存入缓冲区，达到阈值后统一发送
+5. **多后端输出** — 支持多种输出方式，灵活适配不同场景
 
-| 格式 | 自动识别 | 提取字段 |
-|------|----------|----------|
-| **JSON** | ✅ | level, message, timestamp 及所有 JSON 字段 |
-| **Nginx 错误日志** | ✅ | timestamp, level, pid, message |
-| **Syslog** | ✅ | priority, facility, severity, hostname, app, pid, message |
-| **Apache 错误日志** | ✅ | timestamp, level, pid, message |
-| **ISO 时间戳日志** | ✅ | timestamp, level, logger, message |
-| **纯文本** | ✅（兜底） | timestamp, level, message |
-
----
-
-## 🛡️ 工作原理
+### 流程图
 
 ```
-日志文件 ──▶ Tailer ──▶ Parser ──▶ Filter ──▶ Shipper ──▶ 目的地
-              (监听)      (解析格式)  (DSL过滤)  (批量转发)
+日志文件 ──▶ 增量读取 ──▶ 缓冲区 ──▶ 多后端输出
+              ▲            │
+              └────────────┘
+            (批量 / 定时刷新)
 ```
 
-1. **Tailer** 实时监听文件变化（使用 `fs.watch` + polling 双保险），检测日志轮转并自动重新打开
-2. **Parser** 根据配置的格式将原始行解析为结构化对象
-3. **Filter** 执行 DSL 表达式过滤，决定是否放行该条日志
-4. **Shipper** 将日志发送到所有启用的目标（stdout / file / http / ES / Loki），支持批处理
+## 📝 日志
 
----
+运行日志默认保存在 `/var/log/log-shipper.log`，包含：
+- 启动/关闭信息
+- 文件监控状态
+- 错误和警告
+- Webhook 发送状态
 
-## 📝 CHANGELOG
+## 🔔 Webhook 格式
 
-### v1.0.0 (2026-03-24)
+发送到 Webhook 的 JSON 格式：
 
-- ✨ 初始版本发布
-- 📁 支持 6 种日志格式解析
-- 🔍 DSL 过滤引擎（支持 JSON 路径、数值/字符串比较、正则）
-- 🚀 支持 stdout / file / http / Elasticsearch / Loki 5 种目的地
-- 📦 批处理发送（降低目标端压力）
-- 🔄 日志轮转自动检测 + 断点续传
-
----
-
-## 🤝 扩展
-
-- [ ] 支持 Kafka 目标
-- [ ] 支持 MySQL / PostgreSQL 目标
-- [ ] 支持 TLS 加密传输
-- [ ] Web 管理界面
-- [ ] Prometheus 指标导出
-
----
+```json
+{
+  "timestamp": "2026-04-14T04:26:00+08:00",
+  "lines": [
+    "[syslog] Apr 14 04:26:00 kernel: USB device initialized",
+    "[syslog] Apr 14 04:26:01 sshd: Connection from 192.168.1.1"
+  ]
+}
+```
 
 ## 📄 许可证
 
@@ -239,3 +175,7 @@ MIT License - 详见 [LICENSE](LICENSE) 文件
 ## 👤 作者
 
 Chen Su
+
+## 🤝 贡献
+
+欢迎提交 Issue 和 Pull Request！
